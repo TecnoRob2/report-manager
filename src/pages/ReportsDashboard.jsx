@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { userStore } from '../store/userStore';
 import { tournamentStore } from '../store/tournamentStore';
+import { MOCK_TOURNAMENT } from '../utils/mockData';
 import './ReportsDashboard.css'; 
 import { FaClipboardList, FaArrowRight, FaMoon, FaSun } from 'react-icons/fa'; // Icono de reporte (portapapeles)
 
@@ -13,7 +14,7 @@ export default function ReportsDashboard() {
   const toggleTema = userStore((state) => state.toggleTema);
   // Extraemos los torneos del store
   const tournaments = userStore((state) => state.tournaments); 
-  const [torneos] = useState(tournaments);
+  const [torneos] = useState([MOCK_TOURNAMENT, ...tournaments]);
 
   // Al pulsar un torneo, en vez de ir al bracket, vamos a la nueva vista de combates
   function selectTournamentForReports(tId) {
@@ -22,7 +23,7 @@ export default function ReportsDashboard() {
     
     setTournament(selectedTournament);
     // Cambiamos la ruta de destino:
-    navigate(`/torneo/${selectedTournament.id}/reportes`); 
+    navigate(`/torneo/${selectedTournament.id}/bracket`); 
   }
 
   return (

@@ -3,151 +3,178 @@ import { useNavigate } from 'react-router-dom';
 import { userStore } from '../store/userStore';
 import { tournamentStore } from '../store/tournamentStore';
 import { userService } from '../services/userService';
-import { parsePhaseSeedingDto } from '../utils/parser';
-import DraggableSeeding from '../components/DraggableSeeding';
+import BracketVisualization from '../components/BracketVisualization';
+import ReportModal from '../components/ReportModal';
 
-// Nuevos iconos
-import { FaArrowLeft, FaSave, FaFileExport, FaMoon, FaSun, FaHistory } from 'react-icons/fa';
-
+import { FaArrowLeft, FaSync, FaMoon, FaSun } from 'react-icons/fa';
 import './BracketViewPage.css';
 
 export default function BracketViewPage() {
   const navigate = useNavigate();
 
-  // Control de Tema
-  const tema = userStore((state) => state.tema);
-  const toggleTema = userStore((state) => state.toggleTema);
+  // ── Store ──────────────────────────────────────────────────
+  const tema        = userStore((state) => state.tema);
+  const toggleTema  = userStore((state) => state.toggleTema);
+  const apiToken    = userStore((state) => state.apiToken); // puede ser null en modo mock
 
-  // Estados originales del compañero
-  const apiToken = userStore.getState().apiToken;
-  const [seeds, setSeeds] = useState([]);
-  const [phase, setPhase] = useState(null);
-  const [saved, setSaved] = useState(false);
-  const tournament = tournamentStore((state) => state.tournament);
-  const setPhases = tournamentStore((state) => state.setPhases);
+  const tournament       = tournamentStore((state) => state.tournament);
+  const sets             = tournamentStore((state) => state.sets);
+  const setSets          = tournamentStore((state) => state.setSets);
+  const updateLocalSet   = tournamentStore((state) => state.updateLocalSet);
+  const pendingChanges   = tournamentStore((state) => state.pendingChanges);
+  const addPendingChange = tournamentStore((state) => state.addPendingChange);
+  const clearPendingChanges = tournamentStore((state) => state.clearPendingChanges);
 
-  // Estados nuevos de la UI (Modales)
-  const [mostrarModalExportar, setMostrarModalExportar] = useState(false);
-  const [mostrarNotificacion, setMostrarNotificacion] = useState(false);
+  // ── Estado local ──────────────────────────────────────────
+  const [loading, setLoading]           = useState(true);
+  const [selectedMatch, setSelectedMatch] = useState(null);
+  const [syncing, setSyncing]           = useState(false);
+  const [syncError, setSyncError]       = useState('');
 
-  // Efecto original para cargar datos
+  // ── Detectar si estamos en modo mock ──────────────────────
+  const isMock = !apiToken || tournament?.phases?.[0]?.id === 'mock-phase-id';
+
+  // ── Carga inicial ─────────────────────────────────────────
   useEffect(() => {
-    if (!tournament || !apiToken) {
-      navigate('/');
+    // Si no hay torneo seleccionado, volver al inicio de reportes
+    if (!tournament) {
+      navigate('/reportes');
       return;
     }
+    loadSets();
+  }, [tournament]);
+
+  const loadSets = async () => {
+    setLoading(true);
     const phaseId = tournament?.phases?.[0]?.id;
-    if (!phaseId) return;
-
-    const loadPhaseSeeding = async () => {
-      const data = await userService.getPhaseSeeding(apiToken, phaseId);
-      if (!data || data.error || !data.phase) return;
-      setSeeds(data.phase.seeds);
-      setPhase(data.phase);
-    };
-    loadPhaseSeeding();
-  }, [tournament, apiToken, navigate]);
-
-  // Funciones originales adaptadas a la nueva UI
-  const handleSeedsReordered = (updatedSeeds) => {
-    const updatedPhase = { ...phase, seeds: updatedSeeds };
-    setPhases([updatedPhase]);
-    setPhase(updatedPhase);
-    setSaved(false);
+    if (phaseId) {
+      // userService ya maneja el mock internamente:
+      // si phaseId === "mock-phase-id" devuelve MOCK_SETS sin tocar la API
+      const data = await userService.getPhaseSets(apiToken, phaseId);
+      if (data.sets) {
+        setSets(data.sets);
+      }
+    }
+    setLoading(false);
   };
 
-  const handleSeedSave = () => {
-    setSaved(true);
-    // Mostrar el toast de éxito
-    setMostrarNotificacion(true);
-    setTimeout(() => setMostrarNotificacion(false), 3000);
+  // ── Handlers ──────────────────────────────────────────────
+
+  // Marcar set como "en curso" localmente (y añadir cambio pendiente si es real)
+  const handleStartMatch = (setId) => {
+    updateLocalSet(setId, { state: 2 });
+    if (!isMock) {
+      addPendingChange({ setId, action: 'start' });
+    }
   };
 
-  const handleSeedPublish = async () => {
-    setMostrarModalExportar(false); // Cierra el modal primero
-    if (!phase) return;
-    
-    const seedMapping = parsePhaseSeedingDto(phase.seeds);
-    const response = await userService.updatePhaseSeeding(apiToken, phase.id, seedMapping);
-    console.log('Respuesta de la API al actualizar el seeding de la fase:', response);
-    // Aquí podrías añadir otro toast de éxito si quieres
+  // Abrir modal de reporte
+  const handleOpenReport = (match) => {
+    // Solo abrir si el set está en curso (state 2) o es mock (podemos reportar cualquiera)
+    if (match.state === 2 || isMock) {
+      setSelectedMatch(match);
+    }
   };
 
-  if (!tournament) return null;
+  // Guardar resultado localmente
+  const handleSaveReportLocal = (setId, winnerId, scores) => {
+    const updatedSlots = selectedMatch.slots.map((slot, i) => ({
+      ...slot,
+      standing: { stats: { score: { value: scores[i]?.score ?? 0 } } }
+    }));
+
+    updateLocalSet(setId, { state: 3, slots: updatedSlots });
+
+    if (!isMock) {
+      addPendingChange({ setId, action: 'report', data: { winnerId, scores } });
+    }
+
+    setSelectedMatch(null);
+  };
+
+  // Sincronizar cambios pendientes con start.gg
+  const handleSyncWithAPI = async () => {
+    if (isMock) return; // No hay nada que sincronizar en modo mock
+    setSyncing(true);
+    setSyncError('');
+
+    for (const change of pendingChanges) {
+      try {
+        if (change.action === 'start') {
+          await userService.startSet(apiToken, change.setId);
+        } else if (change.action === 'report') {
+          await userService.reportSet(apiToken, change.setId, change.data.winnerId, change.data.scores);
+        }
+      } catch (err) {
+        console.error('Error sincronizando cambio:', change, err);
+        setSyncError('Hubo un error al sincronizar. Revisa la consola.');
+      }
+    }
+
+    clearPendingChanges();
+    await loadSets(); // Recargar desde la API para confirmar estado real
+    setSyncing(false);
+  };
+
+  // ── Render ────────────────────────────────────────────────
+  if (loading) {
+    return <div className="loading">Cargando bracket...</div>;
+  }
 
   return (
     <div className="bracket-view-page">
-      
-      {/* BARRA SUPERIOR (Volver y Tema) */}
-      <div className="bv-top-bar">
-        <button className="btn-volver" onClick={() => navigate('/dashboard')}>
-          <FaArrowLeft /> Volver al Dashboard
-        </button>
-        <button className="btn-tema" onClick={toggleTema} title="Cambiar tema">
-          {tema === 'dark' ? <FaSun size={20} /> : <FaMoon size={20} />}
-        </button>
-      </div>
 
-      {/* CABECERA PRINCIPAL */}
-      <header className="bv-header">
-        <h1>Bracket del Torneo {tournament.tournamentName}</h1>
-        
-        <div className="bv-botones-accion">
-          <button className="btn-secundario" onClick={() => navigate(`/torneo/${tournament.id}/borradores`)}>
-            <FaHistory /> Ver Borradores
-          </button>
-          
-          <button className="btn-secundario" onClick={handleSeedSave} disabled={saved}>
-            <FaSave /> Guardar borrador
-          </button>
-          
-          <button 
-            className="btn-exportar" 
-            onClick={() => setMostrarModalExportar(true)} 
-          >
-            <FaFileExport /> Subir
+      {/* ── Top bar ─────────────────────────────────────── */}
+      <div className="bv-top-bar">
+        <button className="btn-volver" onClick={() => navigate('/reportes')}>
+          <FaArrowLeft /> Reportes
+        </button>
+
+        <div className="bv-actions">
+          {/* Modo mock: banner informativo */}
+          {isMock && (
+            <span className="mock-badge">🧪 Modo plantilla</span>
+          )}
+
+          {/* Cambios pendientes: solo en modo real */}
+          {!isMock && pendingChanges.length > 0 && (
+            <button className="btn-sync" onClick={handleSyncWithAPI} disabled={syncing}>
+              <FaSync className={syncing ? 'spin' : ''} />
+              {syncing ? 'Sincronizando...' : `Sincronizar (${pendingChanges.length})`}
+            </button>
+          )}
+
+          {syncError && <span className="sync-error">{syncError}</span>}
+
+          <button className="btn-tema" onClick={toggleTema} title="Cambiar tema">
+            {tema === 'dark' ? <FaSun /> : <FaMoon />}
           </button>
         </div>
+      </div>
+
+      {/* ── Cabecera ─────────────────────────────────────── */}
+      <header className="bv-header">
+        <h1>{tournament.tournamentName}</h1>
+        <p className="bv-event-name">{tournament.name}</p>
       </header>
 
-      {/* CONTENEDOR DIVIDIDO 25/75 */}
-      <div className="bv-layout">
-        
-        {/* COLUMNA 1: LISTA ARRASTRABLE DE TU COMPAÑERO (25%) */}
-        <aside className="bv-lista-jugadores">
-          <DraggableSeeding 
-            seeds={seeds} 
-            setSeeds={setSeeds} 
-            onSeedsReordered={handleSeedsReordered}
-          />
-        </aside>
+      {/* ── Bracket ──────────────────────────────────────── */}
+      <main className="bracket-scroll-container">
+        <BracketVisualization
+          sets={sets}
+          onReport={handleOpenReport}
+          onStart={handleStartMatch}
+        />
+      </main>
 
-        {/* COLUMNA 2: LIENZO VISUAL (75%) */}
-        <main className="bv-lienzo">
-          <p>El lienzo visual del Drag & Drop o dibujo del Bracket irá aquí.</p>
-        </main>
-      </div>
-
-      {/* --- MODALES Y NOTIFICACIONES --- */}
-      {mostrarNotificacion && (
-        <div className="toast-guardado">
-          ✅ Borrador guardado correctamente
-        </div>
+      {/* ── Modal de reporte ─────────────────────────────── */}
+      {selectedMatch && (
+        <ReportModal
+          match={selectedMatch}
+          onClose={() => setSelectedMatch(null)}
+          onSave={handleSaveReportLocal}
+        />
       )}
-
-      {mostrarModalExportar && (
-        <div className="modal-overlay">
-          <div className="modal-content">
-            <h2>⚠️ Confirmar Subida</h2>
-            <p>¿Estás seguro de que quieres exportar este orden a start.gg? Esto modificará el torneo oficial.</p>
-            <div className="modal-botones">
-              <button className="btn-cancelar" onClick={() => setMostrarModalExportar(false)}>Cancelar</button>
-              <button className="btn-exportar-confirmar" onClick={handleSeedPublish}>Sí, subir cambios</button>
-            </div>
-          </div>
-        </div>
-      )}
-
     </div>
   );
 }

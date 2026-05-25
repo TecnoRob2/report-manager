@@ -1,0 +1,82 @@
+.match-card {
+  background: var(--bg-card, #2a2a2e);
+  border: 1px solid #444;
+  border-radius: 4px;
+  width: 220px;
+  margin: 10px;
+  font-size: 0.9rem;
+  color: #fff;
+  overflow: hidden;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+}
+
+.match-header {
+  background: #1e1e21;
+  padding: 4px 8px;
+  font-size: 0.75rem;
+  color: #aaa;
+  border-bottom: 1px solid #333;
+}
+
+.match-body {
+  padding: 0;
+}
+
+.match-slot {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-bottom: 1px solid #333;
+}
+
+.match-slot:last-child {
+  border-bottom: none;
+}
+
+.entrant-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 150px;
+}
+
+.entrant-score {
+  font-weight: bold;
+  color: #00e676;
+}
+
+.match-footer {
+  padding: 8px;
+  display: flex;
+  justify-content: center;
+  background: #1e1e21;
+}
+
+.btn-start, .btn-report {
+  width: 100%;
+  padding: 4px;
+  border: none;
+  border-radius: 2px;
+  cursor: pointer;
+  font-weight: bold;
+  transition: opacity 0.2s;
+}
+
+.btn-start {
+  background: #3d5afe;
+  color: white;
+}
+
+.btn-report {
+  background: #ff3d00;
+  color: white;
+}
+
+.status-label {
+  font-size: 0.75rem;
+  color: #888;
+  text-transform: uppercase;
+}
+
+.state-2 { border-left: 4px solid #3d5afe; }
+.state-3 { border-left: 4px solid #888; opacity: 0.8; }

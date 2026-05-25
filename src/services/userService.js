@@ -2,6 +2,7 @@ import { apiQueries } from "../utils/queries"
 import { fetchStartGG } from "../core/api"
 import { parsePhasesSeeding } from "../utils/parser";
 import { tournamentStore } from "../store/tournamentStore";
+import { MOCK_SETS } from "../utils/mockData";
 export const userService = {
 
     getUserAndTournaments: async function (apiToken) {
@@ -58,6 +59,67 @@ export const userService = {
             return { success: true };
         } catch (error) {
             console.error('Error al actualizar el seeding de la fase:', error);
+            return { error: error.message };
+        }
+    },
+
+    getPhaseSets: async function(apiToken, phaseId) {
+         try {
+             if (phaseId === "mock-phase-id") {
+                 return { phaseName: "Plantilla", sets: MOCK_SETS };
+             }
+             let allSets = [];
+            let page = 1;
+            let totalPages = 1;
+
+            do {
+                const response = await fetchStartGG(apiToken, apiQueries.getPhaseSets, { phaseId, page });
+                if (response.errors || !response.data.phase) {
+                    throw new Error('No se pudieron obtener los sets de la fase.');
+                }
+                allSets = [...allSets, ...response.data.phase.sets.nodes];
+                totalPages = response.data.phase.sets.pageInfo.totalPages;
+                page++;
+            } while (page <= totalPages);
+
+            return { phaseName: "Phase", sets: allSets }; // El nombre se puede ajustar
+        } catch (error) {
+            console.error('Error al obtener sets:', error);
+            return { error: error.message };
+        }
+    },
+
+    reportSet: async function(apiToken, setId, winnerId, scores) {
+         try {
+             if (setId.startsWith("mock-")) return { success: true };
+             // scores es un array de { entrantId: ID, score: Int }
+            const gameData = scores.map(s => ({
+                winnerId: s.entrantId === winnerId ? winnerId : null,
+                entrant1Score: s.entrantId === winnerId ? s.score : null, // Simplificado, depende de la API
+            }));
+            
+            const response = await fetchStartGG(apiToken, apiQueries.reportBracketSet, { 
+                setId, 
+                winnerId,
+                // StartGG a veces solo necesita winnerId y scores en slots
+            });
+
+            if (response.errors) throw new Error(response.errors[0].message);
+            return { success: true };
+        } catch (error) {
+            console.error('Error al reportar set:', error);
+            return { error: error.message };
+        }
+    },
+
+    startSet: async function(apiToken, setId) {
+         try {
+             if (setId.startsWith("mock-")) return { success: true };
+             const response = await fetchStartGG(apiToken, apiQueries.markSetInProgress, { setId });
+            if (response.errors) throw new Error(response.errors[0].message);
+            return { success: true };
+        } catch (error) {
+            console.error('Error al empezar set:', error);
             return { error: error.message };
         }
     }

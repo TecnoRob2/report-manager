@@ -22,11 +22,11 @@ export default function App() {
           {/* 1. Login: Si NO hay token vamos a AuthPage, si hay token saltamos a dashboard */}
           <Route path="/" element={!apiToken ? <AuthPage /> : <Navigate to="/reportes" />} />
           
-          {/* 2. Dashboard: Si hay token lo vemos, si no, nos echa al Login (raíz) */}
-          <Route path="/reportes" element={apiToken ? <DashboardPage /> : <Navigate to="/" />} />
+          {/* 2. Dashboard: Permitimos ver si hay token o si queremos ver el mock */}
+          <Route path="/reportes" element={<DashboardPage />} />
           
           {/* 3. Rutas de torneo específicas */}
-          <Route path="/torneo/:id/bracket" element={apiToken ? <BracketViewPage /> : <Navigate to="/" />} />
+          <Route path="/torneo/:id/bracket" element={<BracketViewPage />} />
           <Route path="/torneo/:id/borradores" element={apiToken ? <BorradoresPage /> : <Navigate to="/" />} />
           
           {/* 4. Ruta de reglas / clasheos */}

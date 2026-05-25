@@ -13,9 +13,23 @@ export const tournamentStore = create(
     (set) => ({
       tournament: null,
       phases: [],
+      sets: [],
+      pendingChanges: [], // [{ setId, action: 'report'|'start', data: {} }]
       setTournament: (tournament) => set({ tournament: tournament }),
       setPhases: (phases) => set({ phases: phases }),
-      cerrarSesion: () => set({ tournament: null, phases: [] }), // Limpia todo al salir
+      setSets: (sets) => set({ sets: sets }),
+      
+      updateLocalSet: (setId, update) => set((state) => ({
+        sets: state.sets.map(s => s.id === setId ? { ...s, ...update } : s)
+      })),
+
+      addPendingChange: (change) => set((state) => ({
+        pendingChanges: [...state.pendingChanges.filter(c => c.setId !== change.setId), change]
+      })),
+
+      clearPendingChanges: () => set({ pendingChanges: [] }),
+
+      cerrarSesion: () => set({ tournament: null, phases: [], sets: [], pendingChanges: [] }), // Limpia todo al salir
     }),
     {
       name: 'tournament-storage',

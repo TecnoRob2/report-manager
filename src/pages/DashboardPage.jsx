@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { userStore } from '../store/userStore';
 import { tournamentStore } from '../store/tournamentStore';
+import { MOCK_TOURNAMENT } from '../utils/mockData';
 import './DashboardPage.css'; // Acuérdate de renombrar este archivo también
 import { FaArrowLeft, FaClipboardList, FaArrowRight, FaSave, FaFileExport, FaMoon, FaSun, FaHistory } from 'react-icons/fa';
 
@@ -23,7 +24,7 @@ export default function DashboardPage() {
 
   const tournaments = userStore((state) => state.tournaments); // Extraemos los torneos del store
 
-  const [torneos] = useState(/** @type {EventTournament[]} */ (tournaments));
+  const [torneos] = useState([MOCK_TOURNAMENT, ...tournaments]);
 
   return (
     <div className="bracket-page">
