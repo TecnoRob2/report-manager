@@ -8,16 +8,28 @@
 //    2. Borra el bloque `if (phaseId === "mock-phase-id")` en userService.js
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const MOCK_TOURNAMENT = {
-    id: "mock-tournament-id",
-    name: "Bracket Principal",
-    tournamentName: "Smash Ultimate Local #12",
-    numAttendees: 8,
-    startAt: "10/05/2026",
-    phases: [
-        { id: "mock-phase-id", name: "Bracket Principal", bracketType: "SINGLE_ELIMINATION" }
-    ]
-};
+export const MOCK_TOURNAMENTS = [
+    {
+        id: "mock-event-id-1",
+        name: "Bracket Principal",
+        tournamentName: "Weekly de prueba",
+        numAttendees: 8,
+        startAt: "10/05/2026",
+        phases: [
+            { id: "mock-phase-id", name: "Bracket Principal", bracketType: "SINGLE_ELIMINATION" }
+        ]
+    },
+    {
+        id: "mock-event-id-2",
+        name: "Valhalla",
+        tournamentName: "Weekly de prueba",
+        numAttendees: 8,
+        startAt: "10/05/2026",
+        phases: [
+            { id: "mock-phase-valhalla-id", name: "Valhalla", bracketType: "SINGLE_ELIMINATION" }
+        ]
+    }
+];
 
 export const MOCK_SETS = [
 
@@ -62,8 +74,8 @@ export const MOCK_SETS = [
         state: 2, // STARTED  ← en juego ahora mismo
         bestOf: 3,
         slots: [
-            { id: "s5", entrant: { id: "p5", name: "Descartes" },  standing: { stats: { score: { value: 1 } } } },
-            { id: "s6", entrant: { id: "p6", name: "InkLucario" }, standing: { stats: { score: { value: 1 } } } }
+            { id: "s5", entrant: { id: "p5", name: "Descartes" },  standing: { stats: { score: { value: 0 } } } },
+            { id: "s6", entrant: { id: "p6", name: "InkLucario" }, standing: { stats: { score: { value: 0 } } } }
         ],
         games: [
             { gameNum: 1, winnerId: "p5", player1Character: "Snake",    player2Character: "Lucario" },

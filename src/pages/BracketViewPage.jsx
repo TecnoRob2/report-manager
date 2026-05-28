@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { userStore } from '../store/userStore';
 import { tournamentStore } from '../store/tournamentStore';
 import { userService } from '../services/userService';
+import { MOCK_TOURNAMENTS } from '../utils/mockData';
 import BracketVisualization from '../components/BracketVisualization';
 import ReportModal from '../components/ReportModal';
 
@@ -21,9 +22,13 @@ export default function BracketViewPage() {
   const sets             = tournamentStore((state) => state.sets);
   const setSets          = tournamentStore((state) => state.setSets);
   const updateLocalSet   = tournamentStore((state) => state.updateLocalSet);
+  const setTournament    = tournamentStore((state) => state.setTournament);
   const pendingChanges   = tournamentStore((state) => state.pendingChanges);
   const addPendingChange = tournamentStore((state) => state.addPendingChange);
   const clearPendingChanges = tournamentStore((state) => state.clearPendingChanges);
+  const tournaments      = userStore((state) => state.tournaments);
+
+  const allEvents = useMemo(() => [...MOCK_TOURNAMENTS, ...tournaments], [tournaments]);
 
   // ── Estado local ──────────────────────────────────────────
   const [loading, setLoading]           = useState(true);
@@ -32,7 +37,11 @@ export default function BracketViewPage() {
   const [syncError, setSyncError]       = useState('');
 
   // ── Detectar si estamos en modo mock ──────────────────────
-  const isMock = !apiToken || tournament?.phases?.[0]?.id === 'mock-phase-id';
+  const isMock = !apiToken || tournament?.phases?.[0]?.id?.startsWith('mock-phase');
+
+  const relatedEvents = tournament
+    ? allEvents.filter((event) => event.tournamentName === tournament.tournamentName)
+    : [];
 
   // ── Carga inicial ─────────────────────────────────────────
   useEffect(() => {
@@ -43,6 +52,18 @@ export default function BracketViewPage() {
     }
     loadSets();
   }, [tournament]);
+
+  useEffect(() => {
+    if (!tournament) return;
+    const interval = setInterval(() => {
+      if (!tournament) return;
+      if (pendingChanges.length === 0 || isMock) {
+        loadSets();
+      }
+    }, 20000);
+
+    return () => clearInterval(interval);
+  }, [tournament, pendingChanges.length, isMock]);
 
   const loadSets = async () => {
     setLoading(true);
@@ -131,11 +152,6 @@ export default function BracketViewPage() {
         </button>
 
         <div className="bv-actions">
-          {/* Modo mock: banner informativo */}
-          {isMock && (
-            <span className="mock-badge">🧪 Modo plantilla</span>
-          )}
-
           {/* Cambios pendientes: solo en modo real */}
           {!isMock && pendingChanges.length > 0 && (
             <button className="btn-sync" onClick={handleSyncWithAPI} disabled={syncing}>
@@ -156,6 +172,26 @@ export default function BracketViewPage() {
       <header className="bv-header">
         <h1>{tournament.tournamentName}</h1>
         <p className="bv-event-name">{tournament.name}</p>
+
+        {relatedEvents.length > 1 && (
+          <div className="bv-event-tabs">
+            {relatedEvents.map((event) => (
+              <button
+                key={event.id}
+                className={`bv-event-tab ${event.id === tournament.id ? 'active' : ''}`}
+                onClick={() => {
+                  if (event.id !== tournament.id) {
+                    setTournament(event);
+                    navigate(`/torneo/${event.id}/bracket`);
+                  }
+                }}
+                type="button"
+              >
+                {event.name}
+              </button>
+            ))}
+          </div>
+        )}
       </header>
 
       {/* ── Bracket ──────────────────────────────────────── */}

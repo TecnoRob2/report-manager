@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { userStore } from '../store/userStore';
 import { tournamentStore } from '../store/tournamentStore';
-import { MOCK_TOURNAMENT } from '../utils/mockData';
+import { MOCK_TOURNAMENTS } from '../utils/mockData';
 import './ReportsDashboard.css'; 
 import { FaClipboardList, FaArrowRight, FaMoon, FaSun } from 'react-icons/fa'; // Icono de reporte (portapapeles)
 
@@ -14,16 +14,33 @@ export default function ReportsDashboard() {
   const toggleTema = userStore((state) => state.toggleTema);
   // Extraemos los torneos del store
   const tournaments = userStore((state) => state.tournaments); 
-  const [torneos] = useState([MOCK_TOURNAMENT, ...tournaments]);
+  const allEvents = useMemo(() => [...MOCK_TOURNAMENTS, ...tournaments], [tournaments]);
+
+  const groupedTournaments = useMemo(() => {
+    const groups = {};
+    allEvents.forEach((event) => {
+      const key = event.tournamentName || event.name;
+      if (!groups[key]) {
+        groups[key] = {
+          tournamentName: key,
+          numAttendees: event.numAttendees,
+          startAt: event.startAt,
+          events: [event],
+        };
+      } else {
+        groups[key].events.push(event);
+      }
+    });
+    return Object.values(groups);
+  }, [allEvents]);
 
   // Al pulsar un torneo, en vez de ir al bracket, vamos a la nueva vista de combates
-  function selectTournamentForReports(tId) {
-    const selectedTournament = torneos.find((torneo) => torneo.id === tId);
-    if (!selectedTournament) return;
+  function selectTournamentForReports(eventId) {
+    const selectedEvent = allEvents.find((event) => event.id === eventId);
+    if (!selectedEvent) return;
     
-    setTournament(selectedTournament);
-    // Cambiamos la ruta de destino:
-    navigate(`/torneo/${selectedTournament.id}/bracket`); 
+    setTournament(selectedEvent);
+    navigate(`/torneo/${selectedEvent.id}/bracket`);
   }
 
   return (
@@ -45,17 +62,20 @@ export default function ReportsDashboard() {
       </header>
 
       <main className="bp-list">
-        {torneos.map((torneo) => (
+        {groupedTournaments.map((group) => (
           <div 
-            key={torneo.id} 
+            key={group.tournamentName} 
             className="bp-card" 
-            onClick={() => selectTournamentForReports(torneo.id)}
+            onClick={() => selectTournamentForReports(group.events[0].id)}
           >
             <div className="bp-card-info">
-              <h2>{torneo.name}</h2>
+              <h2>{group.tournamentName}</h2>
               <div className="bp-card-details">
-                <p>Nº Participantes: {torneo.numAttendees}</p>
-                <p>Fecha: {torneo.startAt}</p>
+                <p>Nº Participantes: {group.numAttendees}</p>
+                <p>Fecha: {group.startAt}</p>
+                {group.events.length > 1 && (
+                  <p>{group.events.length} pools disponibles</p>
+                )}
               </div>
             </div>
             

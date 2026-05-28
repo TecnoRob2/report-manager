@@ -65,7 +65,7 @@ export const userService = {
 
     getPhaseSets: async function(apiToken, phaseId) {
          try {
-             if (phaseId === "mock-phase-id") {
+             if (phaseId.startsWith("mock-phase")) {
                  return { phaseName: "Plantilla", sets: MOCK_SETS };
              }
              let allSets = [];

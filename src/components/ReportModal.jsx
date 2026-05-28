@@ -24,12 +24,12 @@ const SMASH_CHARACTERS = [
 
 /** Devuelve el número máximo de games según bestOf */
 function maxGames(bestOf) {
-    return bestOf ?? 3;
+    return bestOf ?? Infinity;
 }
 
 /** Devuelve cuántos games necesita ganar un jugador para ganar el set */
 function winsNeeded(bestOf) {
-    return Math.ceil(maxGames(bestOf) / 2);
+    return bestOf ? Math.ceil(bestOf / 2) : null;
 }
 
 /** Estado inicial de un game vacío */
@@ -87,7 +87,7 @@ function CharacterPicker({ value, onChange, label }) {
 
 // ── Componente principal ───────────────────────────────────────────────────
 const ReportModal = ({ match, onClose, onSave }) => {
-    const bestOf   = match.bestOf ?? 3;
+    const bestOf   = match.bestOf ?? null;
     const needed   = winsNeeded(bestOf);
     const maxG     = maxGames(bestOf);
     const p0       = match.slots[0];
@@ -101,6 +101,7 @@ const ReportModal = ({ match, onClose, onSave }) => {
     const [games, setGames] = useState([emptyGame(1)]);
     const [currentGame, setCurrentGame] = useState(0);
     const [editMode, setEditMode] = useState(false); // Nuevo: modo edición
+    const [summaryOpen, setSummaryOpen] = useState(true);
 
     // ── Marcador acumulado ─────────────────────────────────────────────────
     const score = useMemo(() => {
@@ -114,12 +115,32 @@ const ReportModal = ({ match, onClose, onSave }) => {
 
     // ── ¿El set ya tiene ganador? ──────────────────────────────────────────
     const setWinnerId = useMemo(() => {
-        if (score[0] >= needed) return id0;
-        if (score[1] >= needed) return id1;
+        const allCompleted = games.every(g => g.winnerId !== null);
+        const hasExtraGames = bestOf && games.length > bestOf;
+
+        if (bestOf) {
+            if (!allCompleted && hasExtraGames) {
+                return null;
+            }
+            if (!allCompleted) {
+                if (score[0] >= needed) return id0;
+                if (score[1] >= needed) return id1;
+                return null;
+            }
+            if (score[0] > score[1]) return id0;
+            if (score[1] > score[0]) return id1;
+            return null;
+        }
+
+        if (!allCompleted) return null;
+        if (score[0] > score[1]) return id0;
+        if (score[1] > score[0]) return id1;
         return null;
-    }, [score, needed, id0, id1]);
+    }, [score, needed, bestOf, games, id0, id1]);
 
     const setWinnerName = setWinnerId === id0 ? name0 : setWinnerId === id1 ? name1 : null;
+    const isWinner0 = setWinnerId === id0;
+    const isWinner1 = setWinnerId === id1;
 
     // ── Función para recalcular games después de una edición ───────────────
     const recalcGamesAfterEdit = (newGames, editedIndex) => {
@@ -130,20 +151,24 @@ const ReportModal = ({ match, onClose, onSave }) => {
             else if (g.winnerId === id1) s1++;
         });
 
-        const hasWinner = s0 >= needed || s1 >= needed;
-        
+        const allCompleted = newGames.every(g => g.winnerId !== null);
+        const hasWinner = bestOf
+            ? s0 >= needed || s1 >= needed
+            : allCompleted && s0 !== s1;
+
         if (!hasWinner) {
             // Si después de la edición no hay ganador, eliminar games extra
             const neededGames = editedIndex + 1;
             const trimmedGames = newGames.slice(0, neededGames);
             
-            // Verificar si necesitamos agregar el siguiente game
             const newS0 = trimmedGames.filter(g => g.winnerId === id0).length;
             const newS1 = trimmedGames.filter(g => g.winnerId === id1).length;
-            const noWinner = newS0 < needed && newS1 < needed;
+            const latestGameComplete = Boolean(trimmedGames[trimmedGames.length - 1]?.winnerId);
+            const addNextGame = bestOf
+                ? latestGameComplete && trimmedGames.length < maxG
+                : latestGameComplete && trimmedGames.every(g => g.winnerId !== null) && newS0 === newS1;
             
-            if (noWinner && trimmedGames.length < maxG && trimmedGames[trimmedGames.length - 1]?.winnerId) {
-                // Agregar siguiente game
+            if (addNextGame) {
                 return [...trimmedGames, emptyGame(trimmedGames.length + 1)];
             }
             return trimmedGames;
@@ -176,6 +201,14 @@ const ReportModal = ({ match, onClose, onSave }) => {
         updateGame(gameIndex, { characters: newChars });
     };
 
+    const handleAddGame = () => {
+        setGames(prev => {
+            const nextGames = [...prev, emptyGame(prev.length + 1)];
+            setCurrentGame(nextGames.length - 1);
+            return nextGames;
+        });
+    };
+
     // ── Editar último game ─────────────────────────────────────────────────
     const handleEditLastGame = () => {
         if (games.length === 0) return;
@@ -200,12 +233,16 @@ const ReportModal = ({ match, onClose, onSave }) => {
 
     // ── ¿El game actual está completo? ─────────────────────────────────────
     const currentGameComplete = games[currentGame]?.winnerId !== null;
+    const currentGameIncomplete = games[currentGame]?.winnerId === null;
+    const canAddGame = !editMode && games[games.length - 1]?.winnerId !== null;
     
+    const hasIncompleteGame = games.some(g => g.winnerId === null);
+
     // Determinar si el panel de juego debe mostrarse
-    const showGamePanel = !setWinnerId || (editMode && currentGame === games.length - 1);
+    const showGamePanel = !setWinnerId || canAddGame || currentGameIncomplete || (editMode && currentGame === games.length - 1);
     
     // Determinar si el botón de confirmar debe estar habilitado
-    const canConfirm = setWinnerId !== null && !editMode;
+    const canConfirm = setWinnerId !== null && !editMode && !hasIncompleteGame;
 
     // ── Guardar set completo ───────────────────────────────────────────────
     const handleSave = () => {
@@ -235,17 +272,21 @@ const ReportModal = ({ match, onClose, onSave }) => {
                 <div className="modal-header">
                     <h2>Reportar Resultado</h2>
                     <p className="round-info">{match.fullRoundText}</p>
-                    <p className="bestof-info">Best of {bestOf} — primero en ganar {needed}</p>
+                    <p className="bestof-info">
+                        {bestOf
+                            ? `Best of ${bestOf} — primero en ganar ${needed}`
+                            : 'Reporte libre de games: añade todos los games del set y confirma cuando haya un ganador'}
+                    </p>
                 </div>
 
                 {/* ── Marcador ─────────────────────────────────────────── */}
                 <div className="scoreboard">
-                    <div className={`score-player ${score[0] >= needed ? 'winner' : ''}`}>
+                    <div className={`score-player ${isWinner0 ? 'winner' : ''}`}>
                         <span className="score-name">{name0}</span>
                         <span className="score-num">{score[0]}</span>
                     </div>
                     <span className="score-sep">–</span>
-                    <div className={`score-player ${score[1] >= needed ? 'winner' : ''}`}>
+                    <div className={`score-player ${isWinner1 ? 'winner' : ''}`}>
                         <span className="score-num">{score[1]}</span>
                         <span className="score-name">{name1}</span>
                     </div>
@@ -254,8 +295,8 @@ const ReportModal = ({ match, onClose, onSave }) => {
                 {/* ── Navegación de games ──────────────────────────────── */}
                 <div className="games-nav">
                     {games.map((g, i) => {
-                        // Solo mostrar botones hasta que haya un ganador (o todos si estamos editando)
-                        if (!editMode && setWinnerId && i >= games.length - 1 && g.winnerId) {
+                        // Mostrar el game actual aún si está incompleto, para poder reportarlo.
+                        if (!editMode && setWinnerId && !g.winnerId && i !== currentGame) {
                             return null;
                         }
                         return (
@@ -273,11 +314,22 @@ const ReportModal = ({ match, onClose, onSave }) => {
                             </button>
                         );
                     })}
+
+                    {canAddGame && (
+                        <button
+                            className="game-nav-btn game-add-btn"
+                            onClick={handleAddGame}
+                            type="button"
+                        >
+                            + Añadir game
+                        </button>
+                    )}
                 </div>
 
-                {/* ── Game actual ───────────────────────────────────────── */}
-                {showGamePanel && (
-                    <div className="game-panel">
+                <div className="set-summary-wrapper">
+                    {/* ── Game actual ───────────────────────────────────────── */}
+                    {showGamePanel && (
+                        <div className="game-panel">
                         <p className="game-title">Game {games[currentGame]?.gameNum}</p>
 
                         {/* Ganador del game */}
@@ -313,45 +365,61 @@ const ReportModal = ({ match, onClose, onSave }) => {
                                 label={name1}
                             />
                         </div>
-                        
+
                         {editMode && (
                             <p className="edit-hint">✏️ Editando el último game — puedes cambiar el ganador</p>
                         )}
                     </div>
                 )}
 
-                {/* ── Resumen cuando el set está cerrado ───────────────── */}
-                {setWinnerId && !editMode && (
-                    <div className="set-summary">
-                        <div className="set-winner-announce">
-                            <FaTrophy className="trophy-icon" />
-                            <span>{setWinnerName} gana el set {score[0]}–{score[1]}</span>
-                        </div>
+                    {/* ── Resumen cuando el set está cerrado ───────────────── */}
+                    {setWinnerId && !editMode && (
+                        <div className="set-summary-card">
+                            <button
+                                className="summary-toggle"
+                                type="button"
+                                onClick={() => setSummaryOpen(open => !open)}
+                            >
+                                <span>Resumen del set</span>
+                                <span className={`summary-toggle-icon ${summaryOpen ? 'open' : ''}`}>
+                                    {summaryOpen ? '▾' : '▸'}
+                                </span>
+                            </button>
 
-                        <div className="games-summary">
-                            {games.filter(g => g.winnerId !== null).map((g, i) => {
-                                const gWinner = g.winnerId === id0 ? name0 : name1;
-                                return (
-                                    <div key={i} className="game-summary-row">
-                                        <span className="gsrow-num">G{g.gameNum}</span>
-                                        <span className="gsrow-chars">
-                                            {g.characters[0] || '?'} vs {g.characters[1] || '?'}
-                                        </span>
-                                        <span className="gsrow-winner">→ {gWinner}</span>
+                            {summaryOpen && (
+                                <>
+                                    <div className="set-winner-announce">
+                                        <FaTrophy className="trophy-icon" />
+                                        <span>{setWinnerName} gana el set {score[0]}–{score[1]}</span>
                                     </div>
-                                );
-                            })}
-                        </div>
 
-                        <button
-                            className="btn-edit-games"
-                            onClick={handleEditLastGame}
-                            type="button"
-                        >
-                            ✏️ Editar último game
-                        </button>
-                    </div>
-                )}
+                                    <div className="games-summary">
+                                        {games.filter(g => g.winnerId !== null).map((g, i) => {
+                                            const gWinner = g.winnerId === id0 ? name0 : name1;
+                                            return (
+                                                <div key={i} className="game-summary-row">
+                                                    <span className="gsrow-num">G{g.gameNum}</span>
+                                                    <span className="gsrow-chars">
+                                                        {g.characters[0] || '?'} vs {g.characters[1] || '?'}
+                                                    </span>
+                                                    <span className="gsrow-winner">→ {gWinner}</span>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+
+                                    <button
+                                        className="btn-edit-games"
+                                        onClick={handleEditLastGame}
+                                        type="button"
+                                    >
+                                        ✏️ Editar último game
+                                    </button>
+                                </>
+                            )}
+                        </div>
+                    )}
+                </div>
 
                 {/* ── Acciones ─────────────────────────────────────────── */}
                 <div className="modal-actions">

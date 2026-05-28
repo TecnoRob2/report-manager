@@ -1,21 +1,21 @@
 .match-card {
-  background: var(--bg-card, #2a2a2e);
-  border: 1px solid #444;
+  background: var(--card-bg);
+  border: 1px solid var(--surface-border);
   border-radius: 4px;
   width: 220px;
   margin: 10px;
   font-size: 0.9rem;
-  color: #fff;
+  color: var(--text-primary);
   overflow: hidden;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+  box-shadow: var(--shadow);
 }
 
 .match-header {
-  background: #1e1e21;
+  background: var(--surface-muted);
   padding: 4px 8px;
   font-size: 0.75rem;
-  color: #aaa;
-  border-bottom: 1px solid #333;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--surface-border);
 }
 
 .match-body {
@@ -26,7 +26,7 @@
   display: flex;
   justify-content: space-between;
   padding: 6px 10px;
-  border-bottom: 1px solid #333;
+  border-bottom: 1px solid var(--surface-border);
 }
 
 .match-slot:last-child {
@@ -49,7 +49,7 @@
   padding: 8px;
   display: flex;
   justify-content: center;
-  background: #1e1e21;
+  background: var(--surface-muted);
 }
 
 .btn-start, .btn-report {
@@ -63,20 +63,20 @@
 }
 
 .btn-start {
-  background: #3d5afe;
-  color: white;
+  background: var(--accent-info);
+  color: var(--button-text);
 }
 
 .btn-report {
-  background: #ff3d00;
-  color: white;
+  background: var(--accent-danger);
+  color: var(--button-text);
 }
 
 .status-label {
   font-size: 0.75rem;
-  color: #888;
+  color: var(--text-tertiary);
   text-transform: uppercase;
 }
 
-.state-2 { border-left: 4px solid #3d5afe; }
-.state-3 { border-left: 4px solid #888; opacity: 0.8; }
+.state-2 { border-left: 4px solid var(--accent-info); }
+.state-3 { border-left: 4px solid var(--text-tertiary); opacity: 0.8; }

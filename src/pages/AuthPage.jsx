@@ -62,14 +62,6 @@ export default function AuthPage() {
             {cargando ? 'Cargando torneos...' : 'Confirmar'}
           </button>
           
-          <button 
-            type="button" 
-            className="btn-mock" 
-            style={{marginTop: '10px', background: '#444'}}
-            onClick={() => navigate('/reportes')}
-          >
-            Probar con torneo plantilla
-          </button>
         </form>
       </div>
     </div>
