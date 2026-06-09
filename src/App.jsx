@@ -6,6 +6,7 @@ import DashboardPage from './pages/ReportsDashboard'; // Antes era BracketPage
 import BracketViewPage from './pages/BracketViewPage'; // Nueva página
 import BorradoresPage from './pages/BorradoresPage'; // Nueva página
 import ReglasPage from './pages/ReglasPage';
+import './App.css';
 
 export default function App() {
   const apiToken = userStore((state) => state.apiToken);

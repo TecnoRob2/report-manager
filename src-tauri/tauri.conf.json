@@ -1,8 +1,8 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "Seed Manager for SC",
+  "productName": "Report Manager for Smash Cadiz",
   "version": "0.1.0",
-  "identifier": "es.symbiontz.seedmanager",
+  "identifier": "es.esi.reportmanager",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:5173",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Seed Manager for Smash Cadiz",
+        "title": "Report Manager for Smash Cadiz",
         "width": 800,
         "height": 600,
         "resizable": true,

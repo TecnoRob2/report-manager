@@ -2,7 +2,7 @@
 .bracket-view-page {
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  height: 100%;
   overflow: hidden;
   background: var(--bv-bg, #121214);
   color: var(--bv-text, #e0e0e0);
@@ -202,7 +202,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 100vh;
+  height: 100%;
   font-size: 1rem;
   color: var(--bv-loading-color);
   background: var(--bv-loading-bg);

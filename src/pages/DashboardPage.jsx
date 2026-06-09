@@ -3,8 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { userStore } from '../store/userStore';
 import { tournamentStore } from '../store/tournamentStore';
 import { MOCK_TOURNAMENT } from '../utils/mockData';
-import './DashboardPage.css'; // Acuérdate de renombrar este archivo también
-import { FaArrowLeft, FaClipboardList, FaArrowRight, FaSave, FaFileExport, FaMoon, FaSun, FaHistory } from 'react-icons/fa';
+import './DashboardPage.css';
+import { FaMoon, FaSignOutAlt, FaSun, FaTrophy } from 'react-icons/fa';
 
 export default function DashboardPage() {
   const navigate = useNavigate();
@@ -27,42 +27,61 @@ export default function DashboardPage() {
   const [torneos] = useState([MOCK_TOURNAMENT, ...tournaments]);
 
   return (
-    <div className="bracket-page">
-      <header className="bp-header">
-        <div className="bp-title-group">
-          <span className="bp-icon-trophy">🏆</span>
-          <h1>Gestión de torneos</h1>
+    <div className="dashboard">
+      <header className="dashboard__header">
+        <div className="dashboard__title-group">
+          <FaTrophy className="dashboard__icon-trophy" />
+          <h1 className="dashboard__title">Tus Torneos</h1>
         </div>
-        <div className="bp-header-buttons">
-          <button 
-            className="btn-cambiar-token" 
-            onClick={() => {
-              cerrarSesion(); // 1. Borra el token de la memoria
-              navigate('/');  // 2. Fuerza al navegador a ir a la pantalla de Login
-            }}
-          >
-            Cerrar sesión
+        <div className="dashboard__header-actions">
+          <button className="dashboard__button dashboard__button--clasheos" onClick={() => navigate('/clasheos')}>
+            Clasheos
           </button>
-          <button className="btn-clasheos" onClick={() => navigate('/clasheos')}>Clasheos</button>
-          <button className="btn-tema" onClick={toggleTema} title="Cambiar tema">
+          <button
+            className="dashboard__button dashboard__button--logout"
+            onClick={() => {
+              cerrarSesion();
+              navigate('/');
+            }}
+            title="Cerrar sesión"
+          >
+            <FaSignOutAlt size={20} />
+          </button>
+          <button className="dashboard__button dashboard__button--theme" onClick={toggleTema} title="Cambiar tema">
             {tema === 'dark' ? <FaSun size={20} /> : <FaMoon size={20} />}
           </button>
         </div>
       </header>
 
-      <main className="bp-list">
+      <main className="dashboard__list">
         {torneos.map((torneo) => (
-          <div 
-            key={torneo.id} 
-            className="bp-card" 
+          <div
+            key={torneo.id}
+            className="dashboard__card"
             onClick={() => selectTournament(torneo.id)}
           >
-            <div className="bp-card-info">
-              <h2>{torneo.tournamentName}</h2>
-              <div className="bp-card-details">
-                <p>Nº Participantes: {torneo.numAttendees}</p>
-                <p>Evento: {torneo.name}</p>
-                <p>Fecha: {torneo.startAt}</p>
+            <div className="dashboard__card-info">
+              <div className="dashboard__card-names">
+                {torneo.iconUrl ? (
+                  <img
+                    className="dashboard__card-icon"
+                    src={torneo.iconUrl}
+                    alt={`${torneo.tournamentName} icon`}
+                    loading="lazy"
+                  />
+                ) : (
+                  <span className="dashboard__card-icon dashboard__card-icon--placeholder">
+                    <FaTrophy />
+                  </span>
+                )}
+                <div className="dashboard__card-text">
+                  <h2 className="dashboard__card-title">{torneo.tournamentName}</h2>
+                  <h3 className="dashboard__card-subtitle">{torneo.eventName || torneo.name}</h3>
+                </div>
+              </div>
+              <div className="dashboard__card-meta">
+                <p className="dashboard__card-date">{torneo.startAt}</p>
+                <p className="dashboard__card-participants">{torneo.numAttendees} participantes</p>
               </div>
             </div>
           </div>
